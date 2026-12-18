@@ -1,0 +1,87 @@
+name: Build and Deploy Blog
+
+# 触发：推送 main / 手动触发 / 每日定时重建（同步 Notion 里的新内容）
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 20 * * *' # UTC 20:00 = 北京时间 04:00
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # 固定上游版本，避免 NotionNext 主干变动把站点构建弄坏
+  UPSTREAM_REPO: https://github.com/tangly1024/NotionNext.git
+  UPSTREAM_SHA: eaf0f0d765f80659031aff4404d84af05008d656
+  BASE_PATH: /blog
+  SITE_URL: https://allsungood.github.io/blog
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 站点配置仓库
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 拉取 NotionNext（固定提交）
+        run: |
+          git clone --filter=blob:none --no-checkout "$UPSTREAM_REPO" app
+          cd app
+          git checkout "$UPSTREAM_SHA"
+
+      - name: 注入站点配置与子路径支持
+        run: |
+          cp blog.config.js app/blog.config.js
+          node scripts/apply-base-path.mjs app/next.config.js
+
+      - name: 安装依赖
+        run: |
+          cd app
+          npx --yes yarn@1.22.22 install --frozen-lockfile --network-timeout 600000
+
+      - name: 构建静态站点
+        env:
+          EXPORT: 'true'
+          BUILD_MODE: 'true'
+          NEXT_PUBLIC_BASE_PATH: ${{ env.BASE_PATH }}
+          NEXT_PUBLIC_LINK: ${{ env.SITE_URL }}
+          # 在仓库 Settings → Variables 配置 NOTION_PAGE_ID 可覆盖 blog.config.js 中的默认值
+          NOTION_PAGE_ID: ${{ vars.NOTION_PAGE_ID }}
+          STATIC_PAGE_GENERATION_TIMEOUT: '600'
+        run: |
+          cd app
+          npx --yes yarn@1.22.22 export
+
+      - name: 配置 GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 上传构建产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

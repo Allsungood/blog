@@ -4,8 +4,9 @@
 const BLOG = {
   API_BASE_URL: process.env.API_BASE_URL || 'https://app.notion.com/api/v3',
   // 你的 Notion 博客主页 ID（页面需「分享 → 发布到网页」后才可被读取）
-  // 提示：也可以不改这个文件，直接在仓库 Settings → Variables 里加 NOTION_PAGE_ID 覆盖
-  NOTION_PAGE_ID: process.env.NOTION_PAGE_ID || '43ab2782da8980a5a115c3fdba24d8a2',
+  // 现在指向 NotionNext 官方示例页，仅用于验证部署链路；发布你自己的页面后换成自己的 ID
+  // 也可不改文件，直接在仓库 Settings → Variables 里加 NOTION_PAGE_ID 覆盖
+  NOTION_PAGE_ID: process.env.NOTION_PAGE_ID || '398f93b9208b80bb9be8cdae6e2914d1',
   THEME: process.env.NEXT_PUBLIC_THEME || 'fuwari',
   LANG: process.env.NEXT_PUBLIC_LANG || 'zh-CN',
   SINCE: process.env.NEXT_PUBLIC_SINCE || 2026,
